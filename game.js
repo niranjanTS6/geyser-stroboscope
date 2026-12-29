@@ -76,6 +76,7 @@ const solenoid = {
   feedbackText: "",
   feedbackColor: "#22d3ee",
   feedbackTimer: 0,
+  feedbackFlashAlpha: 0,
 };
 
 function generatePinLockSequence() {
@@ -204,6 +205,7 @@ function triggerMagneticPulse(type = "attract") {
 
   // Check rhythmic pin-lock sequence (order + timing)
   const targetLock = solenoid.pinLocks[solenoid.lockIndex];
+  let waveColor = type === "attract" ? "#22d3ee" : "#a855f7";
   if (targetLock) {
     const onBeat = solenoid.beatPhase <= 0.25 || solenoid.beatPhase >= 0.75;
     if (type === targetLock.required && onBeat) {
@@ -213,12 +215,15 @@ function triggerMagneticPulse(type = "attract") {
       solenoid.feedbackText = "ON BEAT +40";
       solenoid.feedbackColor = "#4ade80";
       solenoid.feedbackTimer = 0.8;
+      solenoid.feedbackFlashAlpha = 0.85;
+      waveColor = "#4ade80";
       if (solenoid.lockIndex >= solenoid.pinLocks.length) {
         state.score += 100;
         state.moves = Math.min(state.maxMoves, state.moves + solenoid.movesUsedInSequence);
         solenoid.movesUsedInSequence = 0;
         solenoid.feedbackText = "SEQUENCE MATCH! MOVES REFUNDED";
         solenoid.feedbackColor = "#22d3ee";
+        waveColor = "#22d3ee";
         generatePinLockSequence();
       }
     } else {
@@ -230,6 +235,8 @@ function triggerMagneticPulse(type = "attract") {
       solenoid.feedbackText = !onBeat ? "OFF BEAT!" : "WRONG PULSE!";
       solenoid.feedbackColor = "#f87171";
       solenoid.feedbackTimer = 0.8;
+      solenoid.feedbackFlashAlpha = 0.9;
+      waveColor = "#f87171";
     }
     updateHud();
     if (state.moves <= 0) {
@@ -241,8 +248,8 @@ function triggerMagneticPulse(type = "attract") {
   solenoid.pulseWaves.push({
     radius: 18,
     maxRadius: 240,
-    alpha: 0.9,
-    color: type === "attract" ? "#22d3ee" : "#a855f7",
+    alpha: 0.95,
+    color: waveColor,
   });
 
   for (const d of droplets) {
@@ -263,6 +270,9 @@ function update(dt) {
   solenoid.beatPhase = (solenoid.beatPhase + dt * 1.25) % 1;
   if (solenoid.feedbackTimer > 0) {
     solenoid.feedbackTimer = Math.max(0, solenoid.feedbackTimer - dt);
+  }
+  if (solenoid.feedbackFlashAlpha > 0) {
+    solenoid.feedbackFlashAlpha = Math.max(0, solenoid.feedbackFlashAlpha - 2.4 * dt);
   }
   if (solenoid.cooldown > 0) {
     solenoid.cooldown = Math.max(0, solenoid.cooldown - dt);
@@ -530,15 +540,38 @@ function renderMetallicMachines() {
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Expanding magnetic pulse waves
+  // Expanding glowing magnetic pulse waves
   for (const w of solenoid.pulseWaves) {
+    ctx.save();
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = w.color;
     ctx.beginPath();
     ctx.arc(0, 0, w.radius, 0, Math.PI * 2);
     ctx.strokeStyle = w.color;
     ctx.globalAlpha = w.alpha;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.globalAlpha = 1;
+
+    // Inner trailing glow ring
+    if (w.radius > 28) {
+      ctx.beginPath();
+      ctx.arc(0, 0, w.radius - 14, 0, Math.PI * 2);
+      ctx.globalAlpha = w.alpha * 0.45;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Feedback aura around solenoid (green/cyan for correct, red for incorrect)
+  if (solenoid.feedbackFlashAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = solenoid.feedbackFlashAlpha * 0.35;
+    ctx.fillStyle = solenoid.feedbackColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // Corner rivets
