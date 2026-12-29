@@ -87,12 +87,22 @@ const solenoid = {
 function generatePinLockSequence() {
   const cx = canvas.width / 2;
   const cy = 310;
-  // Level 1: 3 pin-locks arranged above the central solenoid
-  const positions = [
-    { x: cx - 105, y: cy - 52 },
-    { x: cx, y: cy - 68 },
-    { x: cx + 105, y: cy - 52 },
-  ];
+  // Level 1: 3 pin-locks; Level 2+: 6 pin-locks
+  const positions =
+    state.level === 1
+      ? [
+          { x: cx - 105, y: cy - 52 },
+          { x: cx, y: cy - 68 },
+          { x: cx + 105, y: cy - 52 },
+        ]
+      : [
+          { x: cx - 150, y: cy - 58 },
+          { x: cx - 55, y: cy - 72 },
+          { x: cx + 55, y: cy - 72 },
+          { x: cx + 150, y: cy - 58 },
+          { x: cx - 105, y: cy + 56 },
+          { x: cx + 105, y: cy + 56 },
+        ];
   solenoid.pinLocks = positions.map((pos) => ({
     x: pos.x,
     y: pos.y,
@@ -143,6 +153,7 @@ function showPanel(panel) {
 }
 
 function resetGame() {
+  state.level = 1;
   state.score = 0;
   state.moves = state.maxMoves;
   state.lives = 3;
@@ -181,14 +192,18 @@ function showMainMenu() {
 
 function showLevelComplete() {
   state.mode = GAME_STATE.LEVEL_COMPLETE;
-  overlayTitle.textContent = "LEVEL 1 COMPLETE";
+  overlayTitle.textContent = `LEVEL ${state.level} COMPLETE`;
   levelcompleteScore.innerHTML = `Score: <strong>${state.score}</strong>`;
   showPanel(levelcompleteView);
   overlay.classList.add("visible");
 }
 
 function continueGame() {
+  state.level += 1;
+  state.moves = state.maxMoves;
+  solenoid.movesUsedInSequence = 0;
   generatePinLockSequence();
+  updateHud();
   state.mode = GAME_STATE.PLAYING;
   overlay.classList.remove("visible");
 }
@@ -226,8 +241,9 @@ function triggerMagneticPulse(type = "attract") {
   // Check rhythmic pin-lock sequence (order + timing)
   const targetLock = solenoid.pinLocks[solenoid.lockIndex];
   let waveColor = type === "attract" ? "#22d3ee" : "#a855f7";
+  const beatWindow = state.level >= 2 ? 0.18 : 0.3;
   if (targetLock) {
-    const onBeat = solenoid.beatPhase <= 0.3 || solenoid.beatPhase >= 0.7;
+    const onBeat = solenoid.beatPhase <= beatWindow || solenoid.beatPhase >= 1 - beatWindow;
     if (type === targetLock.required && onBeat) {
       targetLock.unlocked = true;
       solenoid.lockIndex += 1;
@@ -288,8 +304,9 @@ function triggerMagneticPulse(type = "attract") {
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
 
-  // Solenoid cooldown, rhythm beat (easy Level 1 pace), plunger motion & pulse waves
-  solenoid.beatPhase = (solenoid.beatPhase + dt * 0.9) % 1;
+  // Solenoid cooldown, rhythm beat (faster in Level 2+), plunger motion & pulse waves
+  const beatSpeed = state.level >= 2 ? 1.45 : 0.9;
+  solenoid.beatPhase = (solenoid.beatPhase + dt * beatSpeed) % 1;
   if (solenoid.feedbackTimer > 0) {
     solenoid.feedbackTimer = Math.max(0, solenoid.feedbackTimer - dt);
   }
@@ -603,11 +620,41 @@ function renderMetallicMachines() {
   }
   ctx.restore();
 
-  // --- Magnetic Plungers (Left & Right) ---
-  const plungers = [
-    { x: 115, y: cy, dir: 1 },
-    { x: canvas.width - 115, y: cy, dir: -1 },
-  ];
+  // --- Magnetic Plungers (2 in Level 1, 4 in Level 2+) ---
+  const plungers =
+    state.level >= 2
+      ? [
+          { x: 115, y: cy - 34, dir: 1 },
+          { x: 115, y: cy + 34, dir: 1 },
+          { x: canvas.width - 115, y: cy - 34, dir: -1 },
+          { x: canvas.width - 115, y: cy + 34, dir: -1 },
+        ]
+      : [
+          { x: 115, y: cy, dir: 1 },
+          { x: canvas.width - 115, y: cy, dir: -1 },
+        ];
+
+  // --- Auxiliary Solenoid Nodes (Level 2+) ---
+  if (state.level >= 2) {
+    for (const nx of [cx - 185, cx + 185]) {
+      ctx.save();
+      ctx.translate(nx, cy);
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-26, -24, 52, 48);
+      ctx.strokeRect(-26, -24, 52, 48);
+
+      ctx.fillStyle = solenoid.cooldown > 0 ? "#a855f7" : "#22d3ee";
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f0f9ff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   for (const p of plungers) {
     ctx.save();
@@ -670,7 +717,8 @@ function renderMetallicMachines() {
 
     // Shrinking rhythm timing ring on the active pin-lock
     if (isNext && !lock.unlocked) {
-      const onBeat = solenoid.beatPhase <= 0.3 || solenoid.beatPhase >= 0.7;
+      const beatWindow = state.level >= 2 ? 0.18 : 0.3;
+      const onBeat = solenoid.beatPhase <= beatWindow || solenoid.beatPhase >= 1 - beatWindow;
       const ringRadius = 14 + (1 - solenoid.beatPhase) * 20;
       ctx.beginPath();
       ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
