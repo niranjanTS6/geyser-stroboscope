@@ -16,6 +16,8 @@ const gameoverScore = document.getElementById("gameover-score");
 const levelcompleteView = document.getElementById("levelcomplete-view");
 const levelcompleteScore = document.getElementById("levelcomplete-score");
 const pauseView = document.getElementById("pause-view");
+const victoryView = document.getElementById("victory-view");
+const victoryStats = document.getElementById("victory-stats");
 
 const playBtn = document.getElementById("play-btn");
 const howtoBtn = document.getElementById("howto-btn");
@@ -29,6 +31,7 @@ const pauseBtn = document.getElementById("pause-btn");
 const resumeBtn = document.getElementById("resume-btn");
 const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const pauseMenuBtn = document.getElementById("pause-menu-btn");
+const playagainBtn = document.getElementById("playagain-btn");
 
 const settingFlash = document.getElementById("setting-flash");
 const settingFreq = document.getElementById("setting-freq");
@@ -39,6 +42,7 @@ const GAME_STATE = {
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   LEVEL_COMPLETE: "LEVEL_COMPLETE",
+  VICTORY: "VICTORY",
   GAME_OVER: "GAME_OVER",
 };
 
@@ -49,6 +53,7 @@ const state = {
   moves: 15,
   maxMoves: 15,
   timeLeft: 45,
+  totalPlayTime: 0,
   lives: 3,
   strobeFreq: 4.0, // Hz
   strobeTimer: 0,
@@ -231,6 +236,7 @@ function showPanel(panel) {
   gameoverView.classList.add("hidden");
   levelcompleteView.classList.add("hidden");
   pauseView.classList.add("hidden");
+  victoryView.classList.add("hidden");
   panel.classList.remove("hidden");
 }
 
@@ -239,6 +245,7 @@ function resetGame() {
   state.score = 0;
   state.moves = state.maxMoves;
   state.timeLeft = 45;
+  state.totalPlayTime = 0;
   state.lives = 3;
   state.strobeFreq = settings.defaultFreq;
   state.strobeTimer = 0;
@@ -328,6 +335,14 @@ function restartCurrentLevel() {
   overlay.classList.remove("visible");
 }
 
+function showVictory() {
+  state.mode = GAME_STATE.VICTORY;
+  overlayTitle.textContent = "VICTORY!";
+  victoryStats.innerHTML = `Total Score: <strong>${state.score}</strong><br />Completion Time: <strong>${state.totalPlayTime.toFixed(1)}s</strong>`;
+  showPanel(victoryView);
+  overlay.classList.add("visible");
+}
+
 function endGame() {
   state.mode = GAME_STATE.GAME_OVER;
   overlayTitle.textContent = "GAME OVER";
@@ -409,7 +424,11 @@ function triggerMagneticPulse(type = "attract") {
         solenoid.feedbackColor = "#22d3ee";
         waveColor = "#22d3ee";
         updateHud();
-        showLevelComplete();
+        if (state.level >= 2) {
+          showVictory();
+        } else {
+          showLevelComplete();
+        }
         return;
       }
     } else {
@@ -453,7 +472,8 @@ function triggerMagneticPulse(type = "attract") {
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
 
-  // Countdown timer
+  // Countdown timer & total completion time
+  state.totalPlayTime += dt;
   state.timeLeft = Math.max(0, state.timeLeft - dt);
   if (state.timeLeft <= 0 || state.lives <= 0) {
     updateHud();
@@ -1153,6 +1173,7 @@ pauseBtn.addEventListener("click", pauseGame);
 resumeBtn.addEventListener("click", resumeGame);
 pauseRestartBtn.addEventListener("click", restartCurrentLevel);
 pauseMenuBtn.addEventListener("click", showMainMenu);
+playagainBtn.addEventListener("click", startGame);
 
 settingFlash.addEventListener("change", (e) => {
   settings.strobeFlash = e.target.checked;
