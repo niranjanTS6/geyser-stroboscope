@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geyser Stroboscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="900" height="600"></canvas>
+
+    <div id="hud">
+      <div class="hud-item">Score: <span id="score">0</span></div>
+      <div class="hud-item">Strobe: <span id="strobe-freq">4.0 Hz</span></div>
+      <div class="hud-item">Lives: <span id="lives">3</span></div>
+    </div>
+
+    <div id="overlay" class="visible">
+      <h1 id="overlay-title">GEYSER STROBOSCOPE</h1>
+      <p id="overlay-subtitle">
+        Move with <strong>A / D</strong> or <strong>Left / Right</strong>.<br />
+        Tune strobe frequency with <strong>W / S</strong> or <strong>Up / Down</strong>.<br />
+        Catch illuminated droplets when the strobe flashes!
+      </p>
+      <button id="start-btn">Start Game</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
