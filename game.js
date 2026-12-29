@@ -57,6 +57,15 @@ const geyser = {
   width: 90,
 };
 
+const solenoid = {
+  x: canvas.width / 2,
+  y: 310,
+  cooldown: 0,
+  maxCooldown: 0.45,
+  pulseWaves: [], // { radius, maxRadius, alpha, color }
+  lastPulseType: "attract",
+};
+
 let droplets = [];
 
 // Pre-generated cave environment elements for consistent 2D rendering
@@ -105,6 +114,8 @@ function resetGame() {
   state.spawnTimer = 0;
   player.x = canvas.width / 2;
   droplets = [];
+  solenoid.cooldown = 0;
+  solenoid.pulseWaves = [];
   updateHud();
 }
 
@@ -148,8 +159,45 @@ function spawnDroplet() {
   });
 }
 
+function triggerMagneticPulse(type = "attract") {
+  if (state.mode !== GAME_STATE.PLAYING || solenoid.cooldown > 0) return;
+
+  solenoid.cooldown = solenoid.maxCooldown;
+  solenoid.lastPulseType = type;
+
+  solenoid.pulseWaves.push({
+    radius: 18,
+    maxRadius: 240,
+    alpha: 0.9,
+    color: type === "attract" ? "#22d3ee" : "#a855f7",
+  });
+
+  for (const d of droplets) {
+    d.illuminated = true;
+    if (type === "attract") {
+      const dx = player.x - d.x;
+      d.vx += Math.sign(dx) * Math.min(180, Math.abs(dx) * 0.9);
+    } else {
+      d.vy = Math.min(d.vy, -180) - 120;
+    }
+  }
+}
+
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
+
+  // Solenoid cooldown & pulse waves
+  if (solenoid.cooldown > 0) {
+    solenoid.cooldown = Math.max(0, solenoid.cooldown - dt);
+  }
+  for (let i = solenoid.pulseWaves.length - 1; i >= 0; i--) {
+    const w = solenoid.pulseWaves[i];
+    w.radius += 420 * dt;
+    w.alpha = Math.max(0, 1 - w.radius / w.maxRadius);
+    if (w.radius >= w.maxRadius) {
+      solenoid.pulseWaves.splice(i, 1);
+    }
+  }
 
   // Player movement
   if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) {
@@ -355,23 +403,54 @@ function renderMetallicMachines() {
     }
   }
 
-  // Central pulsing cyan core
-  const coreGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
-  coreGlow.addColorStop(0, `rgba(165, 243, 252, ${0.85 + 0.15 * pulse})`);
-  coreGlow.addColorStop(0.5, "rgba(34, 211, 238, 0.45)");
+  // Central pulsing quartz-facet core
+  const coreGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
+  const glowColor = solenoid.lastPulseType === "repel" && solenoid.cooldown > 0
+    ? "rgba(168, 85, 247, 0.55)"
+    : "rgba(34, 211, 238, 0.5)";
+  coreGlow.addColorStop(0, `rgba(224, 242, 254, ${0.85 + 0.15 * pulse})`);
+  coreGlow.addColorStop(0.5, glowColor);
   coreGlow.addColorStop(1, "rgba(34, 211, 238, 0)");
   ctx.fillStyle = coreGlow;
   ctx.beginPath();
-  ctx.arc(0, 0, 32, 0, Math.PI * 2);
+  ctx.arc(0, 0, 36, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#22d3ee";
+  // Quartz-facet diamond crystal
   ctx.beginPath();
-  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.moveTo(0, -18);
+  ctx.lineTo(14, -6);
+  ctx.lineTo(10, 14);
+  ctx.lineTo(0, 20);
+  ctx.lineTo(-10, 14);
+  ctx.lineTo(-14, -6);
+  ctx.closePath();
+  ctx.fillStyle = solenoid.cooldown > 0 ? "#67e8f9" : "#22d3ee";
   ctx.fill();
-  ctx.strokeStyle = "#cffafe";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#f0f9ff";
+  ctx.lineWidth = 1.6;
   ctx.stroke();
+
+  // Inner quartz facet lines
+  ctx.beginPath();
+  ctx.moveTo(0, -18);
+  ctx.lineTo(0, 20);
+  ctx.moveTo(-14, -6);
+  ctx.lineTo(14, -6);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Expanding magnetic pulse waves
+  for (const w of solenoid.pulseWaves) {
+    ctx.beginPath();
+    ctx.arc(0, 0, w.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = w.color;
+    ctx.globalAlpha = w.alpha;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   // Corner rivets
   ctx.fillStyle = "#94a3b8";
@@ -566,7 +645,23 @@ function gameLoop(timestamp) {
 
 window.addEventListener("keydown", (e) => {
   state.keys.add(e.code);
+  if (e.code === "Space" || e.code === "KeyE") {
+    e.preventDefault();
+    triggerMagneticPulse("attract");
+  } else if (e.code === "KeyQ" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+    triggerMagneticPulse("repel");
+  }
 });
+
+canvas.addEventListener("mousedown", (e) => {
+  if (e.button === 0) {
+    triggerMagneticPulse("attract");
+  } else if (e.button === 2) {
+    triggerMagneticPulse("repel");
+  }
+});
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 window.addEventListener("keyup", (e) => {
   state.keys.delete(e.code);
