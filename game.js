@@ -66,7 +66,27 @@ const solenoid = {
   lastPulseType: "attract",
   plungerOffset: 0,
   plungerTarget: 0,
+  pinLocks: [],
+  lockIndex: 0,
 };
+
+function generatePinLockSequence() {
+  const cx = canvas.width / 2;
+  const cy = 310;
+  const positions = [
+    { x: cx - 105, y: cy - 52 },
+    { x: cx + 105, y: cy - 52 },
+    { x: cx - 105, y: cy + 52 },
+    { x: cx + 105, y: cy + 52 },
+  ];
+  solenoid.pinLocks = positions.map((pos) => ({
+    x: pos.x,
+    y: pos.y,
+    required: Math.random() < 0.5 ? "attract" : "repel",
+    unlocked: false,
+  }));
+  solenoid.lockIndex = 0;
+}
 
 let droplets = [];
 
@@ -118,6 +138,7 @@ function resetGame() {
   droplets = [];
   solenoid.cooldown = 0;
   solenoid.pulseWaves = [];
+  generatePinLockSequence();
   updateHud();
 }
 
@@ -167,6 +188,26 @@ function triggerMagneticPulse(type = "attract") {
   solenoid.cooldown = solenoid.maxCooldown;
   solenoid.lastPulseType = type;
   solenoid.plungerTarget = type === "attract" ? 42 : -22;
+
+  // Check pin-lock sequence
+  const targetLock = solenoid.pinLocks[solenoid.lockIndex];
+  if (targetLock) {
+    if (type === targetLock.required) {
+      targetLock.unlocked = true;
+      solenoid.lockIndex += 1;
+      state.score += 25;
+      if (solenoid.lockIndex >= solenoid.pinLocks.length) {
+        state.score += 100;
+        generatePinLockSequence();
+      }
+    } else {
+      for (const lock of solenoid.pinLocks) {
+        lock.unlocked = false;
+      }
+      solenoid.lockIndex = 0;
+    }
+    updateHud();
+  }
 
   solenoid.pulseWaves.push({
     radius: 18,
@@ -510,34 +551,33 @@ function renderMetallicMachines() {
     ctx.restore();
   }
 
-  // --- Pin Locks (4 metallic pin-lock mechanisms) ---
-  const pinLocks = [
-    { x: cx - 105, y: cy - 52, locked: pulse > 0.4 },
-    { x: cx + 105, y: cy - 52, locked: pulse > 0.4 },
-    { x: cx - 105, y: cy + 52, locked: pulse <= 0.4 },
-    { x: cx + 105, y: cy + 52, locked: pulse <= 0.4 },
-  ];
-
-  for (const lock of pinLocks) {
+  // --- Pin Locks (4 metallic pin-lock mechanisms with pulse sequence) ---
+  for (let i = 0; i < solenoid.pinLocks.length; i++) {
+    const lock = solenoid.pinLocks[i];
+    const isNext = i === solenoid.lockIndex;
     ctx.save();
     ctx.translate(lock.x, lock.y);
 
-    // Lock body
+    // Lock body (highlighted if next in sequence)
     ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#64748b";
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = lock.unlocked ? "#4ade80" : isNext ? "#f8fafc" : "#64748b";
+    ctx.lineWidth = isNext ? 2.5 : 1.8;
     ctx.fillRect(-14, -12, 28, 24);
     ctx.strokeRect(-14, -12, 28, 24);
 
-    // Sliding metallic pin
-    ctx.fillStyle = "#cbd5e1";
-    const pinY = lock.locked ? -18 : -10;
+    // Sliding metallic pin (retracts when unlocked)
+    ctx.fillStyle = lock.unlocked ? "#4ade80" : "#cbd5e1";
+    const pinY = lock.unlocked ? -10 : -18;
     ctx.fillRect(-4, pinY, 8, 12);
 
-    // Status LED (purple = locked, cyan = unlocked)
-    ctx.fillStyle = lock.locked ? "#a855f7" : "#22d3ee";
+    // Required pulse LED (cyan = attract, purple = repel, green = unlocked)
+    ctx.fillStyle = lock.unlocked
+      ? "#4ade80"
+      : lock.required === "attract"
+      ? "#22d3ee"
+      : "#a855f7";
     ctx.beginPath();
-    ctx.arc(0, 2, 4, 0, Math.PI * 2);
+    ctx.arc(0, 2, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -699,5 +739,6 @@ settingFreq.addEventListener("input", (e) => {
   settingFreqVal.textContent = `${settings.defaultFreq.toFixed(1)} Hz`;
 });
 
+generatePinLockSequence();
 updateHud();
 requestAnimationFrame(gameLoop);
