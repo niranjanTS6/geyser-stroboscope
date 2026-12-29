@@ -64,6 +64,8 @@ const solenoid = {
   maxCooldown: 0.45,
   pulseWaves: [], // { radius, maxRadius, alpha, color }
   lastPulseType: "attract",
+  plungerOffset: 0,
+  plungerTarget: 0,
 };
 
 let droplets = [];
@@ -164,6 +166,7 @@ function triggerMagneticPulse(type = "attract") {
 
   solenoid.cooldown = solenoid.maxCooldown;
   solenoid.lastPulseType = type;
+  solenoid.plungerTarget = type === "attract" ? 42 : -22;
 
   solenoid.pulseWaves.push({
     radius: 18,
@@ -186,10 +189,13 @@ function triggerMagneticPulse(type = "attract") {
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
 
-  // Solenoid cooldown & pulse waves
+  // Solenoid cooldown, plunger motion & pulse waves
   if (solenoid.cooldown > 0) {
     solenoid.cooldown = Math.max(0, solenoid.cooldown - dt);
+  } else {
+    solenoid.plungerTarget = 0;
   }
+  solenoid.plungerOffset += (solenoid.plungerTarget - solenoid.plungerOffset) * Math.min(1, 14 * dt);
   for (let i = solenoid.pulseWaves.length - 1; i >= 0; i--) {
     const w = solenoid.pulseWaves[i];
     w.radius += 420 * dt;
@@ -379,7 +385,16 @@ function renderMetallicMachines() {
   const cx = canvas.width / 2;
   const cy = 310;
   const pulse = 0.5 + 0.5 * Math.sin(state.time * 4.0);
-  const plungerOffset = Math.sin(state.time * 3.2) * 18;
+  const plungerOffset = solenoid.plungerOffset;
+
+  // --- Conduit Rails Connecting Plungers to Solenoid ---
+  ctx.fillStyle = "#0f172a";
+  ctx.strokeStyle = solenoid.cooldown > 0 ? "#22d3ee" : "#334155";
+  ctx.lineWidth = 2;
+  ctx.fillRect(115, cy - 10, cx - 72 - 115, 20);
+  ctx.strokeRect(115, cy - 10, cx - 72 - 115, 20);
+  ctx.fillRect(cx + 72, cy - 10, canvas.width - 115 - (cx + 72), 20);
+  ctx.strokeRect(cx + 72, cy - 10, canvas.width - 115 - (cx + 72), 20);
 
   // --- Central Solenoid Machine ---
   ctx.save();
