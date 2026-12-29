@@ -456,6 +456,7 @@ function endGame() {
 }
 
 function spawnDroplet() {
+  if (droplets.length >= 25) return;
   const spread = (Math.random() - 0.5) * 260;
   const speedY = -(420 + Math.random() * 180);
   droplets.push({
@@ -1203,8 +1204,12 @@ function render() {
     }
   }
 
-  // Player metallic magnetic collector
-  ctx.fillStyle = "#1e293b";
+  // Player metallic magnetic collector with cyan thruster glow
+  const thrusterAlpha = 0.45 + 0.35 * Math.sin(state.time * 12);
+  ctx.fillStyle = `rgba(34, 211, 238, ${thrusterAlpha})`;
+  ctx.fillRect(player.x - player.width / 2 + 12, player.y + player.height / 2, player.width - 24, 5);
+
+  ctx.fillStyle = player.invulnTimer > 0 && Math.floor(state.time * 16) % 2 === 0 ? "#f87171" : "#1e293b";
   ctx.fillRect(
     player.x - player.width / 2,
     player.y - player.height / 2,
