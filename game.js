@@ -6,8 +6,23 @@ const strobeFreqEl = document.getElementById("strobe-freq");
 const livesEl = document.getElementById("lives");
 const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlay-title");
-const overlaySubtitle = document.getElementById("overlay-subtitle");
-const startBtn = document.getElementById("start-btn");
+const menuView = document.getElementById("menu-view");
+const howtoView = document.getElementById("howto-view");
+const settingsView = document.getElementById("settings-view");
+const gameoverView = document.getElementById("gameover-view");
+const gameoverScore = document.getElementById("gameover-score");
+
+const playBtn = document.getElementById("play-btn");
+const howtoBtn = document.getElementById("howto-btn");
+const settingsBtn = document.getElementById("settings-btn");
+const howtoBackBtn = document.getElementById("howto-back-btn");
+const settingsBackBtn = document.getElementById("settings-back-btn");
+const restartBtn = document.getElementById("restart-btn");
+const mainmenuBtn = document.getElementById("mainmenu-btn");
+
+const settingFlash = document.getElementById("setting-flash");
+const settingFreq = document.getElementById("setting-freq");
+const settingFreqVal = document.getElementById("setting-freq-val");
 
 const GAME_STATE = {
   MENU: "MENU",
@@ -68,10 +83,23 @@ const ambientMotes = Array.from({ length: 24 }, (_, i) => ({
   phase: i * 0.7,
 }));
 
+const settings = {
+  strobeFlash: true,
+  defaultFreq: 4.0,
+};
+
+function showPanel(panel) {
+  menuView.classList.add("hidden");
+  howtoView.classList.add("hidden");
+  settingsView.classList.add("hidden");
+  gameoverView.classList.add("hidden");
+  panel.classList.remove("hidden");
+}
+
 function resetGame() {
   state.score = 0;
   state.lives = 3;
-  state.strobeFreq = 4.0;
+  state.strobeFreq = settings.defaultFreq;
   state.strobeTimer = 0;
   state.strobeFlashAlpha = 0;
   state.spawnTimer = 0;
@@ -92,11 +120,18 @@ function startGame() {
   overlay.classList.remove("visible");
 }
 
+function showMainMenu() {
+  state.mode = GAME_STATE.MENU;
+  overlayTitle.textContent = "GEODE SOLENOID";
+  showPanel(menuView);
+  overlay.classList.add("visible");
+}
+
 function endGame() {
   state.mode = GAME_STATE.GAME_OVER;
   overlayTitle.textContent = "GAME OVER";
-  overlaySubtitle.innerHTML = `Final Score: <strong>${state.score}</strong><br />Press Start to try again.`;
-  startBtn.textContent = "Play Again";
+  gameoverScore.innerHTML = `Final Score: <strong>${state.score}</strong>`;
+  showPanel(gameoverView);
   overlay.classList.add("visible");
 }
 
@@ -393,7 +428,7 @@ function render() {
   renderMetallicMachines();
 
   // Strobe flash overlay
-  if (state.strobeFlashAlpha > 0) {
+  if (settings.strobeFlash && state.strobeFlashAlpha > 0) {
     ctx.fillStyle = `rgba(165, 243, 252, ${state.strobeFlashAlpha * 0.7})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
@@ -455,7 +490,22 @@ window.addEventListener("keyup", (e) => {
   state.keys.delete(e.code);
 });
 
-startBtn.addEventListener("click", startGame);
+playBtn.addEventListener("click", startGame);
+howtoBtn.addEventListener("click", () => showPanel(howtoView));
+settingsBtn.addEventListener("click", () => showPanel(settingsView));
+howtoBackBtn.addEventListener("click", () => showPanel(menuView));
+settingsBackBtn.addEventListener("click", () => showPanel(menuView));
+restartBtn.addEventListener("click", startGame);
+mainmenuBtn.addEventListener("click", showMainMenu);
+
+settingFlash.addEventListener("change", (e) => {
+  settings.strobeFlash = e.target.checked;
+});
+
+settingFreq.addEventListener("input", (e) => {
+  settings.defaultFreq = parseFloat(e.target.value);
+  settingFreqVal.textContent = `${settings.defaultFreq.toFixed(1)} Hz`;
+});
 
 updateHud();
 requestAnimationFrame(gameLoop);

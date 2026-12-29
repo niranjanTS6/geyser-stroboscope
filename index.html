@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geyser Stroboscope</title>
+  <title>GEODE SOLENOID</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -17,13 +17,50 @@
     </div>
 
     <div id="overlay" class="visible">
-      <h1 id="overlay-title">GEYSER STROBOSCOPE</h1>
-      <p id="overlay-subtitle">
-        Move with <strong>A / D</strong> or <strong>Left / Right</strong>.<br />
-        Tune strobe frequency with <strong>W / S</strong> or <strong>Up / Down</strong>.<br />
-        Catch illuminated droplets when the strobe flashes!
-      </p>
-      <button id="start-btn">Start Game</button>
+      <h1 id="overlay-title">GEODE SOLENOID</h1>
+
+      <div id="menu-view" class="panel-view">
+        <p id="overlay-subtitle">
+          Tune the stroboscope to illuminate and catch magnetic geode droplets.
+        </p>
+        <div class="menu-actions">
+          <button id="play-btn" class="menu-btn primary">Play</button>
+          <button id="howto-btn" class="menu-btn">How to Play</button>
+          <button id="settings-btn" class="menu-btn">Settings</button>
+        </div>
+      </div>
+
+      <div id="howto-view" class="panel-view hidden">
+        <h2>How to Play</h2>
+        <ul class="howto-list">
+          <li><strong>A / D</strong> or <strong>Left / Right</strong>: Move the magnetic collector.</li>
+          <li><strong>W / S</strong> or <strong>Up / Down</strong>: Tune strobe frequency (1.0 – 12.0 Hz).</li>
+          <li><strong>Strobe Flash</strong>: Illuminates droplets for double points (+10 vs +5).</li>
+          <li><strong>Lives</strong>: Don't let droplets fall past the cavern floor!</li>
+        </ul>
+        <button id="howto-back-btn" class="menu-btn">Back</button>
+      </div>
+
+      <div id="settings-view" class="panel-view hidden">
+        <h2>Settings</h2>
+        <div class="setting-row">
+          <label for="setting-flash">Screen Strobe Flash</label>
+          <input type="checkbox" id="setting-flash" checked />
+        </div>
+        <div class="setting-row">
+          <label for="setting-freq">Start Strobe Freq: <span id="setting-freq-val">4.0 Hz</span></label>
+          <input type="range" id="setting-freq" min="1" max="12" step="0.5" value="4" />
+        </div>
+        <button id="settings-back-btn" class="menu-btn">Back</button>
+      </div>
+
+      <div id="gameover-view" class="panel-view hidden">
+        <p id="gameover-score">Final Score: <strong>0</strong></p>
+        <div class="menu-actions">
+          <button id="restart-btn" class="menu-btn primary">Play Again</button>
+          <button id="mainmenu-btn" class="menu-btn">Main Menu</button>
+        </div>
+      </div>
     </div>
   </div>
 

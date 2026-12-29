@@ -86,27 +86,103 @@ body {
   font-size: 16px;
   line-height: 1.6;
   color: #b8d4f0;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 
-#start-btn {
-  background: #0ea5e9;
-  color: #04101f;
-  border: none;
+.panel-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 420px;
+}
+
+.panel-view.hidden {
+  display: none;
+}
+
+.panel-view h2 {
+  font-size: 22px;
+  color: #a855f7;
+  margin-bottom: 16px;
+  letter-spacing: 1px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 220px;
+}
+
+.menu-btn {
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2f1ff;
+  border: 1px solid #38bdf8;
   border-radius: 8px;
-  padding: 12px 28px;
+  padding: 11px 24px;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.8px;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease;
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
-#start-btn:hover {
+.menu-btn.primary {
+  background: #0ea5e9;
+  color: #04101f;
+  border-color: #38bdf8;
+}
+
+.menu-btn:hover {
   background: #38bdf8;
+  color: #04101f;
   transform: translateY(-1px);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
 }
 
-#start-btn:active {
+.menu-btn:active {
   transform: translateY(1px);
+}
+
+.howto-list {
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #cbd5e1;
+  margin-bottom: 22px;
+  padding-left: 18px;
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #e2f1ff;
+}
+
+.setting-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #0ea5e9;
+  cursor: pointer;
+}
+
+.setting-row input[type="range"] {
+  width: 130px;
+  accent-color: #0ea5e9;
+  cursor: pointer;
+}
+
+#gameover-score {
+  font-size: 18px;
+  color: #b8d4f0;
+  margin-bottom: 22px;
 }
