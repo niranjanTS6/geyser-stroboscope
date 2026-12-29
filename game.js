@@ -33,9 +33,10 @@ const GAME_STATE = {
 
 const state = {
   mode: GAME_STATE.MENU,
+  level: 1,
   score: 0,
-  moves: 12,
-  maxMoves: 12,
+  moves: 15,
+  maxMoves: 15,
   lives: 3,
   strobeFreq: 4.0, // Hz
   strobeTimer: 0,
@@ -82,11 +83,11 @@ const solenoid = {
 function generatePinLockSequence() {
   const cx = canvas.width / 2;
   const cy = 310;
+  // Level 1: 3 pin-locks arranged above the central solenoid
   const positions = [
     { x: cx - 105, y: cy - 52 },
+    { x: cx, y: cy - 68 },
     { x: cx + 105, y: cy - 52 },
-    { x: cx - 105, y: cy + 52 },
-    { x: cx + 105, y: cy + 52 },
   ];
   solenoid.pinLocks = positions.map((pos) => ({
     x: pos.x,
@@ -207,7 +208,7 @@ function triggerMagneticPulse(type = "attract") {
   const targetLock = solenoid.pinLocks[solenoid.lockIndex];
   let waveColor = type === "attract" ? "#22d3ee" : "#a855f7";
   if (targetLock) {
-    const onBeat = solenoid.beatPhase <= 0.25 || solenoid.beatPhase >= 0.75;
+    const onBeat = solenoid.beatPhase <= 0.3 || solenoid.beatPhase >= 0.7;
     if (type === targetLock.required && onBeat) {
       targetLock.unlocked = true;
       solenoid.lockIndex += 1;
@@ -266,8 +267,8 @@ function triggerMagneticPulse(type = "attract") {
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
 
-  // Solenoid cooldown, rhythm beat, plunger motion & pulse waves
-  solenoid.beatPhase = (solenoid.beatPhase + dt * 1.25) % 1;
+  // Solenoid cooldown, rhythm beat (easy Level 1 pace), plunger motion & pulse waves
+  solenoid.beatPhase = (solenoid.beatPhase + dt * 0.9) % 1;
   if (solenoid.feedbackTimer > 0) {
     solenoid.feedbackTimer = Math.max(0, solenoid.feedbackTimer - dt);
   }
@@ -319,9 +320,9 @@ function update(dt) {
     state.strobeFlashAlpha = Math.max(0, state.strobeFlashAlpha - 1.8 * dt);
   }
 
-  // Spawn geyser droplets
+  // Spawn geyser droplets (relaxed Level 1 rate)
   state.spawnTimer += dt;
-  if (state.spawnTimer >= 0.45) {
+  if (state.spawnTimer >= 0.65) {
     state.spawnTimer = 0;
     spawnDroplet();
   }
@@ -648,7 +649,7 @@ function renderMetallicMachines() {
 
     // Shrinking rhythm timing ring on the active pin-lock
     if (isNext && !lock.unlocked) {
-      const onBeat = solenoid.beatPhase <= 0.25 || solenoid.beatPhase >= 0.75;
+      const onBeat = solenoid.beatPhase <= 0.3 || solenoid.beatPhase >= 0.7;
       const ringRadius = 14 + (1 - solenoid.beatPhase) * 20;
       ctx.beginPath();
       ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
