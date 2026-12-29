@@ -24,6 +24,7 @@ const state = {
   strobeFlashAlpha: 0,
   spawnTimer: 0,
   lastTime: 0,
+  time: 0,
   keys: new Set(),
 };
 
@@ -42,6 +43,30 @@ const geyser = {
 };
 
 let droplets = [];
+
+// Pre-generated cave environment elements for consistent 2D rendering
+const crystalClusters = [
+  // Left wall & floor clusters
+  { x: 42, y: 540, scale: 1.1, angle: -0.25, shards: 3 },
+  { x: 95, y: 575, scale: 0.85, angle: 0.15, shards: 2 },
+  { x: 24, y: 260, scale: 0.9, angle: 1.2, shards: 3 },
+  // Right wall & floor clusters
+  { x: 858, y: 540, scale: 1.1, angle: 0.25, shards: 3 },
+  { x: 805, y: 575, scale: 0.85, angle: -0.15, shards: 2 },
+  { x: 876, y: 250, scale: 0.9, angle: -1.2, shards: 3 },
+  // Ceiling clusters
+  { x: 170, y: 18, scale: 0.95, angle: Math.PI + 0.15, shards: 3 },
+  { x: 450, y: 12, scale: 0.8, angle: Math.PI, shards: 2 },
+  { x: 730, y: 18, scale: 0.95, angle: Math.PI - 0.15, shards: 3 },
+];
+
+const ambientMotes = Array.from({ length: 24 }, (_, i) => ({
+  x: (i * 137) % canvas.width,
+  y: (i * 89) % canvas.height,
+  r: 1.2 + (i % 3) * 0.8,
+  speed: 12 + (i % 5) * 6,
+  phase: i * 0.7,
+}));
 
 function resetGame() {
   state.score = 0;
@@ -169,40 +194,239 @@ function update(dt) {
   updateHud();
 }
 
-function render() {
-  // Background
-  ctx.fillStyle = "#050811";
+function renderCaveBackground() {
+  // Deep crystalline cavern gradient
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  bgGrad.addColorStop(0, "#070514");
+  bgGrad.addColorStop(0.55, "#110a24");
+  bgGrad.addColorStop(1, "#080c18");
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Distant rock silhouettes (ceiling & floor)
+  ctx.fillStyle = "#0b081a";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 75);
+  ctx.lineTo(90, 45);
+  ctx.lineTo(190, 82);
+  ctx.lineTo(310, 38);
+  ctx.lineTo(450, 62);
+  ctx.lineTo(590, 35);
+  ctx.lineTo(710, 78);
+  ctx.lineTo(820, 42);
+  ctx.lineTo(900, 70);
+  ctx.lineTo(900, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cave floor rock bed
+  ctx.fillStyle = "#0d111d";
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height);
+  ctx.lineTo(0, canvas.height - 32);
+  ctx.lineTo(140, canvas.height - 18);
+  ctx.lineTo(320, canvas.height - 26);
+  ctx.lineTo(580, canvas.height - 26);
+  ctx.lineTo(760, canvas.height - 18);
+  ctx.lineTo(900, canvas.height - 32);
+  ctx.lineTo(900, canvas.height);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function renderCrystalCluster(cluster) {
+  const pulse = 0.75 + 0.25 * Math.sin(state.time * 2.2 + cluster.x * 0.02);
+  ctx.save();
+  ctx.translate(cluster.x, cluster.y);
+  ctx.rotate(cluster.angle);
+  ctx.scale(cluster.scale, cluster.scale);
+
+  // Soft purple radial glow behind cluster
+  const glow = ctx.createRadialGradient(0, -18, 4, 0, -18, 52);
+  glow.addColorStop(0, `rgba(168, 85, 247, ${0.32 * pulse})`);
+  glow.addColorStop(1, "rgba(168, 85, 247, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, -18, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < cluster.shards; i++) {
+    const offset = (i - (cluster.shards - 1) / 2) * 14;
+    const h = 34 + (i % 2 === 0 ? 14 : 0);
+    const w = 11;
+
+    ctx.save();
+    ctx.translate(offset, 0);
+    ctx.rotate((i - (cluster.shards - 1) / 2) * 0.18);
+
+    // Main crystal body
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, 0);
+    ctx.lineTo(-w * 0.65, -h * 0.65);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(w * 0.65, -h * 0.65);
+    ctx.lineTo(w / 2, 0);
+    ctx.closePath();
+    ctx.fillStyle = "#7e22ce";
+    ctx.fill();
+
+    // Brighter left facet
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, 0);
+    ctx.lineTo(-w * 0.65, -h * 0.65);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fillStyle = "#a855f7";
+    ctx.fill();
+
+    // Crisp specular edge
+    ctx.strokeStyle = `rgba(233, 213, 255, ${0.65 * pulse})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function renderMetallicMachines() {
+  // Left & Right wall-mounted magnetic pylons
+  const pylons = [
+    { x: 18, y: 360, dir: 1 },
+    { x: canvas.width - 18, y: 360, dir: -1 },
+  ];
+
+  for (const p of pylons) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(p.dir, 1);
+
+    // Metal housing
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+    ctx.fillRect(-14, -32, 28, 64);
+    ctx.strokeRect(-14, -32, 28, 64);
+
+    // Cyan magnetic coil core
+    ctx.fillStyle = "#06b6d4";
+    ctx.fillRect(4, -18, 12, 36);
+    ctx.fillStyle = "#a5f3fc";
+    ctx.fillRect(8, -12, 4, 24);
+
+    // Rivets
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(-10, -26, 4, 4);
+    ctx.fillRect(-10, 22, 4, 4);
+    ctx.restore();
+  }
+
+  // Central metallic geyser emitter
+  const gx = geyser.x;
+  const gy = geyser.y;
+
+  // Base metallic housing
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(gx - 56, gy + 16);
+  ctx.lineTo(gx - 42, gy - 14);
+  ctx.lineTo(gx + 42, gy - 14);
+  ctx.lineTo(gx + 56, gy + 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner nozzle & cyan magnetic core
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(gx - 28, gy - 12, 56, 12);
+  ctx.fillStyle = "#22d3ee";
+  ctx.fillRect(gx - 22, gy - 15, 44, 5);
+
+  // Side rivets
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(gx - 38, gy - 4, 4, 4);
+  ctx.fillRect(gx + 34, gy - 4, 4, 4);
+}
+
+function renderMagneticEnergy() {
+  // Subtle cyan magnetic field arcs from wall pylons toward center
+  const pulse = 0.5 + 0.5 * Math.sin(state.time * 4.5);
+  ctx.save();
+  ctx.strokeStyle = `rgba(34, 211, 238, ${0.14 + 0.1 * pulse})`;
+  ctx.lineWidth = 1.5;
+
+  for (let i = 0; i < 2; i++) {
+    const startX = i === 0 ? 34 : canvas.width - 34;
+    const ctrlX = i === 0 ? 220 : canvas.width - 220;
+    ctx.beginPath();
+    ctx.moveTo(startX, 360);
+    ctx.quadraticCurveTo(ctrlX, 300 + Math.sin(state.time * 3 + i) * 18, geyser.x, geyser.y - 14);
+    ctx.stroke();
+  }
+
+  // Ambient cyan energy motes
+  for (const m of ambientMotes) {
+    const y = (m.y - state.time * m.speed) % canvas.height;
+    const drawY = y < 0 ? y + canvas.height : y;
+    const alpha = 0.25 + 0.25 * Math.sin(state.time * 2 + m.phase);
+    ctx.fillStyle = `rgba(103, 232, 249, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(m.x, drawY, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function render() {
+  renderCaveBackground();
+
+  for (const cluster of crystalClusters) {
+    renderCrystalCluster(cluster);
+  }
+
+  renderMagneticEnergy();
+  renderMetallicMachines();
 
   // Strobe flash overlay
   if (state.strobeFlashAlpha > 0) {
-    ctx.fillStyle = `rgba(186, 230, 253, ${state.strobeFlashAlpha})`;
+    ctx.fillStyle = `rgba(165, 243, 252, ${state.strobeFlashAlpha * 0.7})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-
-  // Geyser vent
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(geyser.x - geyser.width / 2, geyser.y, geyser.width, 16);
-  ctx.fillStyle = "#38bdf8";
-  ctx.fillRect(geyser.x - 24, geyser.y - 3, 48, 4);
 
   // Droplets
   for (const d of droplets) {
     ctx.beginPath();
     ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
-    ctx.fillStyle = d.illuminated ? "#7dd3fc" : "rgba(56, 189, 248, 0.35)";
+    ctx.fillStyle = d.illuminated ? "#67e8f9" : "rgba(34, 211, 238, 0.35)";
     ctx.fill();
+    if (d.illuminated) {
+      ctx.strokeStyle = "#cffafe";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 
-  // Player collector
-  ctx.fillStyle = "#0ea5e9";
+  // Player metallic magnetic collector
+  ctx.fillStyle = "#1e293b";
   ctx.fillRect(
     player.x - player.width / 2,
     player.y - player.height / 2,
     player.width,
     player.height
   );
-  ctx.strokeStyle = "#bae6fd";
+  ctx.fillStyle = "#22d3ee";
+  ctx.fillRect(
+    player.x - player.width / 2 + 6,
+    player.y - player.height / 2 - 2,
+    player.width - 12,
+    4
+  );
+  ctx.strokeStyle = "#64748b";
   ctx.lineWidth = 2;
   ctx.strokeRect(
     player.x - player.width / 2,
@@ -216,6 +440,7 @@ function gameLoop(timestamp) {
   if (!state.lastTime) state.lastTime = timestamp;
   const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
   state.lastTime = timestamp;
+  state.time += dt;
 
   update(dt);
   render();
