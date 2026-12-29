@@ -88,25 +88,26 @@ const solenoid = {
 function generatePinLockSequence() {
   const cx = canvas.width / 2;
   const cy = 310;
-  // Level 1: 3 pin-locks; Level 2+: 6 pin-locks
+  // Level 1: 3 pin-locks; Level 2+: 6 pin-locks connected to left/center/right solenoid nodes
   const positions =
     state.level === 1
       ? [
-          { x: cx - 105, y: cy - 52 },
-          { x: cx, y: cy - 68 },
-          { x: cx + 105, y: cy - 52 },
+          { x: cx - 105, y: cy - 52, node: "center" },
+          { x: cx, y: cy - 68, node: "center" },
+          { x: cx + 105, y: cy - 52, node: "center" },
         ]
       : [
-          { x: cx - 150, y: cy - 58 },
-          { x: cx - 55, y: cy - 72 },
-          { x: cx + 55, y: cy - 72 },
-          { x: cx + 150, y: cy - 58 },
-          { x: cx - 105, y: cy + 56 },
-          { x: cx + 105, y: cy + 56 },
+          { x: cx - 150, y: cy - 58, node: "left" },
+          { x: cx - 55, y: cy - 72, node: "center" },
+          { x: cx + 55, y: cy - 72, node: "center" },
+          { x: cx + 150, y: cy - 58, node: "right" },
+          { x: cx - 105, y: cy + 56, node: "left" },
+          { x: cx + 105, y: cy + 56, node: "right" },
         ];
   solenoid.pinLocks = positions.map((pos) => ({
     x: pos.x,
     y: pos.y,
+    node: pos.node,
     required: Math.random() < 0.5 ? "attract" : "repel",
     unlocked: false,
   }));
@@ -677,12 +678,18 @@ function renderMetallicMachines() {
 
   // --- Auxiliary Solenoid Nodes (Level 2+) ---
   if (state.level >= 2) {
-    for (const nx of [cx - 185, cx + 185]) {
+    const activeNode = solenoid.pinLocks[solenoid.lockIndex]?.node;
+    const nodes = [
+      { id: "left", x: cx - 185 },
+      { id: "right", x: cx + 185 },
+    ];
+    for (const n of nodes) {
+      const isActive = activeNode === n.id;
       ctx.save();
-      ctx.translate(nx, cy);
+      ctx.translate(n.x, cy);
       ctx.fillStyle = "#1e293b";
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isActive ? "#fde047" : "#475569";
+      ctx.lineWidth = isActive ? 2.8 : 2;
       ctx.fillRect(-26, -24, 52, 48);
       ctx.strokeRect(-26, -24, 52, 48);
 
@@ -692,6 +699,20 @@ function renderMetallicMachines() {
       ctx.fill();
       ctx.strokeStyle = "#f0f9ff";
       ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Conduit lines connecting each pin-lock to its assigned solenoid node
+    for (let i = 0; i < solenoid.pinLocks.length; i++) {
+      const lock = solenoid.pinLocks[i];
+      const nodeX = lock.node === "left" ? cx - 185 : lock.node === "right" ? cx + 185 : cx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(nodeX, cy);
+      ctx.lineTo(lock.x, lock.y);
+      ctx.strokeStyle = i === solenoid.lockIndex ? "rgba(253, 224, 71, 0.55)" : "rgba(56, 189, 248, 0.2)";
+      ctx.lineWidth = i === solenoid.lockIndex ? 2 : 1;
       ctx.stroke();
       ctx.restore();
     }
