@@ -61,13 +61,17 @@ const solenoid = {
   x: canvas.width / 2,
   y: 310,
   cooldown: 0,
-  maxCooldown: 0.45,
+  maxCooldown: 0.35,
   pulseWaves: [], // { radius, maxRadius, alpha, color }
   lastPulseType: "attract",
   plungerOffset: 0,
   plungerTarget: 0,
   pinLocks: [],
   lockIndex: 0,
+  beatPhase: 0, // 0..1 rhythmic cycle
+  feedbackText: "",
+  feedbackColor: "#22d3ee",
+  feedbackTimer: 0,
 };
 
 function generatePinLockSequence() {
@@ -189,15 +193,21 @@ function triggerMagneticPulse(type = "attract") {
   solenoid.lastPulseType = type;
   solenoid.plungerTarget = type === "attract" ? 42 : -22;
 
-  // Check pin-lock sequence
+  // Check rhythmic pin-lock sequence (order + timing)
   const targetLock = solenoid.pinLocks[solenoid.lockIndex];
   if (targetLock) {
-    if (type === targetLock.required) {
+    const onBeat = solenoid.beatPhase <= 0.25 || solenoid.beatPhase >= 0.75;
+    if (type === targetLock.required && onBeat) {
       targetLock.unlocked = true;
       solenoid.lockIndex += 1;
-      state.score += 25;
+      state.score += 40;
+      solenoid.feedbackText = "ON BEAT +40";
+      solenoid.feedbackColor = "#4ade80";
+      solenoid.feedbackTimer = 0.8;
       if (solenoid.lockIndex >= solenoid.pinLocks.length) {
         state.score += 100;
+        solenoid.feedbackText = "SEQUENCE COMPLETE +100";
+        solenoid.feedbackColor = "#22d3ee";
         generatePinLockSequence();
       }
     } else {
@@ -205,6 +215,9 @@ function triggerMagneticPulse(type = "attract") {
         lock.unlocked = false;
       }
       solenoid.lockIndex = 0;
+      solenoid.feedbackText = !onBeat ? "OFF BEAT!" : "WRONG PULSE!";
+      solenoid.feedbackColor = "#f87171";
+      solenoid.feedbackTimer = 0.8;
     }
     updateHud();
   }
@@ -230,7 +243,11 @@ function triggerMagneticPulse(type = "attract") {
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
 
-  // Solenoid cooldown, plunger motion & pulse waves
+  // Solenoid cooldown, rhythm beat, plunger motion & pulse waves
+  solenoid.beatPhase = (solenoid.beatPhase + dt * 1.25) % 1;
+  if (solenoid.feedbackTimer > 0) {
+    solenoid.feedbackTimer = Math.max(0, solenoid.feedbackTimer - dt);
+  }
   if (solenoid.cooldown > 0) {
     solenoid.cooldown = Math.max(0, solenoid.cooldown - dt);
   } else {
@@ -579,6 +596,28 @@ function renderMetallicMachines() {
     ctx.beginPath();
     ctx.arc(0, 2, 4.5, 0, Math.PI * 2);
     ctx.fill();
+
+    // Shrinking rhythm timing ring on the active pin-lock
+    if (isNext && !lock.unlocked) {
+      const onBeat = solenoid.beatPhase <= 0.25 || solenoid.beatPhase >= 0.75;
+      const ringRadius = 14 + (1 - solenoid.beatPhase) * 20;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = onBeat ? "#fde047" : "rgba(148, 163, 184, 0.55)";
+      ctx.lineWidth = onBeat ? 2.5 : 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Rhythm feedback text
+  if (solenoid.feedbackTimer > 0) {
+    ctx.save();
+    ctx.font = "bold 15px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = solenoid.feedbackColor;
+    ctx.globalAlpha = Math.min(1, solenoid.feedbackTimer * 1.5);
+    ctx.fillText(solenoid.feedbackText, cx, cy - 68);
     ctx.restore();
   }
 
