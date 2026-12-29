@@ -12,6 +12,8 @@ const howtoView = document.getElementById("howto-view");
 const settingsView = document.getElementById("settings-view");
 const gameoverView = document.getElementById("gameover-view");
 const gameoverScore = document.getElementById("gameover-score");
+const levelcompleteView = document.getElementById("levelcomplete-view");
+const levelcompleteScore = document.getElementById("levelcomplete-score");
 
 const playBtn = document.getElementById("play-btn");
 const howtoBtn = document.getElementById("howto-btn");
@@ -20,6 +22,7 @@ const howtoBackBtn = document.getElementById("howto-back-btn");
 const settingsBackBtn = document.getElementById("settings-back-btn");
 const restartBtn = document.getElementById("restart-btn");
 const mainmenuBtn = document.getElementById("mainmenu-btn");
+const continueBtn = document.getElementById("continue-btn");
 
 const settingFlash = document.getElementById("setting-flash");
 const settingFreq = document.getElementById("setting-freq");
@@ -28,6 +31,7 @@ const settingFreqVal = document.getElementById("setting-freq-val");
 const GAME_STATE = {
   MENU: "MENU",
   PLAYING: "PLAYING",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
   GAME_OVER: "GAME_OVER",
 };
 
@@ -134,6 +138,7 @@ function showPanel(panel) {
   howtoView.classList.add("hidden");
   settingsView.classList.add("hidden");
   gameoverView.classList.add("hidden");
+  levelcompleteView.classList.add("hidden");
   panel.classList.remove("hidden");
 }
 
@@ -172,6 +177,20 @@ function showMainMenu() {
   overlayTitle.textContent = "GEODE SOLENOID";
   showPanel(menuView);
   overlay.classList.add("visible");
+}
+
+function showLevelComplete() {
+  state.mode = GAME_STATE.LEVEL_COMPLETE;
+  overlayTitle.textContent = "LEVEL 1 COMPLETE";
+  levelcompleteScore.innerHTML = `Score: <strong>${state.score}</strong>`;
+  showPanel(levelcompleteView);
+  overlay.classList.add("visible");
+}
+
+function continueGame() {
+  generatePinLockSequence();
+  state.mode = GAME_STATE.PLAYING;
+  overlay.classList.remove("visible");
 }
 
 function endGame() {
@@ -225,7 +244,9 @@ function triggerMagneticPulse(type = "attract") {
         solenoid.feedbackText = "SEQUENCE MATCH! MOVES REFUNDED";
         solenoid.feedbackColor = "#22d3ee";
         waveColor = "#22d3ee";
-        generatePinLockSequence();
+        updateHud();
+        showLevelComplete();
+        return;
       }
     } else {
       for (const lock of solenoid.pinLocks) {
@@ -818,6 +839,7 @@ howtoBackBtn.addEventListener("click", () => showPanel(menuView));
 settingsBackBtn.addEventListener("click", () => showPanel(menuView));
 restartBtn.addEventListener("click", startGame);
 mainmenuBtn.addEventListener("click", showMainMenu);
+continueBtn.addEventListener("click", continueGame);
 
 settingFlash.addEventListener("change", (e) => {
   settings.strobeFlash = e.target.checked;
