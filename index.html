@@ -16,6 +16,7 @@
       <div class="hud-item">Time: <span id="timer">45s</span></div>
       <div class="hud-item">Strobe: <span id="strobe-freq">4.0 Hz</span></div>
       <div class="hud-item">Lives: <span id="lives">3</span></div>
+      <button id="pause-btn" class="hud-btn" type="button">Pause</button>
     </div>
 
     <div id="overlay" class="visible">
@@ -57,9 +58,9 @@
       </div>
 
       <div id="gameover-view" class="panel-view hidden">
-        <p id="gameover-score">Final Score: <strong>0</strong></p>
+        <p id="gameover-score">Level <strong>1</strong> &mdash; Final Score: <strong>0</strong></p>
         <div class="menu-actions">
-          <button id="restart-btn" class="menu-btn primary">Play Again</button>
+          <button id="restart-btn" class="menu-btn primary">Restart Level</button>
           <button id="mainmenu-btn" class="menu-btn">Main Menu</button>
         </div>
       </div>
@@ -68,6 +69,15 @@
         <p id="levelcomplete-score">Score: <strong>0</strong></p>
         <div class="menu-actions">
           <button id="continue-btn" class="menu-btn primary">Continue</button>
+        </div>
+      </div>
+
+      <div id="pause-view" class="panel-view hidden">
+        <h2>PAUSED</h2>
+        <div class="menu-actions">
+          <button id="resume-btn" class="menu-btn primary">Resume</button>
+          <button id="pause-restart-btn" class="menu-btn">Restart Level</button>
+          <button id="pause-menu-btn" class="menu-btn">Main Menu</button>
         </div>
       </div>
     </div>

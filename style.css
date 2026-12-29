@@ -54,6 +54,23 @@ body {
   border-radius: 6px;
 }
 
+.hud-btn {
+  pointer-events: auto;
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2f1ff;
+  border: 1px solid #38bdf8;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hud-btn:hover {
+  background: #38bdf8;
+  color: #04101f;
+}
+
 #overlay {
   position: absolute;
   inset: 0;

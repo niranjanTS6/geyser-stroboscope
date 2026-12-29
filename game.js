@@ -15,6 +15,7 @@ const gameoverView = document.getElementById("gameover-view");
 const gameoverScore = document.getElementById("gameover-score");
 const levelcompleteView = document.getElementById("levelcomplete-view");
 const levelcompleteScore = document.getElementById("levelcomplete-score");
+const pauseView = document.getElementById("pause-view");
 
 const playBtn = document.getElementById("play-btn");
 const howtoBtn = document.getElementById("howto-btn");
@@ -24,6 +25,10 @@ const settingsBackBtn = document.getElementById("settings-back-btn");
 const restartBtn = document.getElementById("restart-btn");
 const mainmenuBtn = document.getElementById("mainmenu-btn");
 const continueBtn = document.getElementById("continue-btn");
+const pauseBtn = document.getElementById("pause-btn");
+const resumeBtn = document.getElementById("resume-btn");
+const pauseRestartBtn = document.getElementById("pause-restart-btn");
+const pauseMenuBtn = document.getElementById("pause-menu-btn");
 
 const settingFlash = document.getElementById("setting-flash");
 const settingFreq = document.getElementById("setting-freq");
@@ -32,6 +37,7 @@ const settingFreqVal = document.getElementById("setting-freq-val");
 const GAME_STATE = {
   MENU: "MENU",
   PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
   LEVEL_COMPLETE: "LEVEL_COMPLETE",
   GAME_OVER: "GAME_OVER",
 };
@@ -224,6 +230,7 @@ function showPanel(panel) {
   settingsView.classList.add("hidden");
   gameoverView.classList.add("hidden");
   levelcompleteView.classList.add("hidden");
+  pauseView.classList.add("hidden");
   panel.classList.remove("hidden");
 }
 
@@ -287,10 +294,44 @@ function continueGame() {
   overlay.classList.remove("visible");
 }
 
+function pauseGame() {
+  if (state.mode !== GAME_STATE.PLAYING) return;
+  state.mode = GAME_STATE.PAUSED;
+  overlayTitle.textContent = "GEODE SOLENOID";
+  showPanel(pauseView);
+  overlay.classList.add("visible");
+}
+
+function resumeGame() {
+  if (state.mode !== GAME_STATE.PAUSED) return;
+  state.mode = GAME_STATE.PLAYING;
+  overlay.classList.remove("visible");
+}
+
+function restartCurrentLevel() {
+  state.moves = state.maxMoves;
+  state.lives = 3;
+  state.timeLeft = state.level === 1 ? 45 : 60;
+  state.strobeFreq = settings.defaultFreq;
+  state.strobeTimer = 0;
+  state.strobeFlashAlpha = 0;
+  state.spawnTimer = 0;
+  player.x = canvas.width / 2;
+  player.invulnTimer = 0;
+  droplets = [];
+  solenoid.cooldown = 0;
+  solenoid.pulseWaves = [];
+  solenoid.movesUsedInSequence = 0;
+  generatePinLockSequence();
+  updateHud();
+  state.mode = GAME_STATE.PLAYING;
+  overlay.classList.remove("visible");
+}
+
 function endGame() {
   state.mode = GAME_STATE.GAME_OVER;
   overlayTitle.textContent = "GAME OVER";
-  gameoverScore.innerHTML = `Final Score: <strong>${state.score}</strong>`;
+  gameoverScore.innerHTML = `Level <strong>${state.level}</strong> &mdash; Final Score: <strong>${state.score}</strong>`;
   showPanel(gameoverView);
   overlay.classList.add("visible");
 }
@@ -1077,6 +1118,12 @@ window.addEventListener("keydown", (e) => {
     triggerMagneticPulse("attract");
   } else if (e.code === "KeyQ" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
     triggerMagneticPulse("repel");
+  } else if (e.code === "Escape" || e.code === "KeyP") {
+    if (state.mode === GAME_STATE.PLAYING) {
+      pauseGame();
+    } else if (state.mode === GAME_STATE.PAUSED) {
+      resumeGame();
+    }
   }
 });
 
@@ -1099,9 +1146,13 @@ howtoBtn.addEventListener("click", () => showPanel(howtoView));
 settingsBtn.addEventListener("click", () => showPanel(settingsView));
 howtoBackBtn.addEventListener("click", () => showPanel(menuView));
 settingsBackBtn.addEventListener("click", () => showPanel(menuView));
-restartBtn.addEventListener("click", startGame);
+restartBtn.addEventListener("click", restartCurrentLevel);
 mainmenuBtn.addEventListener("click", showMainMenu);
 continueBtn.addEventListener("click", continueGame);
+pauseBtn.addEventListener("click", pauseGame);
+resumeBtn.addEventListener("click", resumeGame);
+pauseRestartBtn.addEventListener("click", restartCurrentLevel);
+pauseMenuBtn.addEventListener("click", showMainMenu);
 
 settingFlash.addEventListener("change", (e) => {
   settings.strobeFlash = e.target.checked;
