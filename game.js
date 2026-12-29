@@ -328,42 +328,130 @@ function renderCrystalCluster(cluster) {
 }
 
 function renderMetallicMachines() {
-  // Left & Right wall-mounted magnetic pylons
-  const pylons = [
-    { x: 18, y: 360, dir: 1 },
-    { x: canvas.width - 18, y: 360, dir: -1 },
+  const cx = canvas.width / 2;
+  const cy = 310;
+  const pulse = 0.5 + 0.5 * Math.sin(state.time * 4.0);
+  const plungerOffset = Math.sin(state.time * 3.2) * 18;
+
+  // --- Central Solenoid Machine ---
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Outer metallic frame
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 2.5;
+  ctx.fillRect(-72, -46, 144, 92);
+  ctx.strokeRect(-72, -46, 144, 92);
+
+  // Solenoid electromagnetic coil windings (left & right)
+  for (let side of [-1, 1]) {
+    const baseX = side * 40;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(baseX - 18, -32, 36, 64);
+    for (let i = -24; i <= 24; i += 8) {
+      ctx.fillStyle = i % 16 === 0 ? "#06b6d4" : "#334155";
+      ctx.fillRect(baseX - 16, i - 2, 32, 4);
+    }
+  }
+
+  // Central pulsing cyan core
+  const coreGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+  coreGlow.addColorStop(0, `rgba(165, 243, 252, ${0.85 + 0.15 * pulse})`);
+  coreGlow.addColorStop(0.5, "rgba(34, 211, 238, 0.45)");
+  coreGlow.addColorStop(1, "rgba(34, 211, 238, 0)");
+  ctx.fillStyle = coreGlow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 32, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#22d3ee";
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#cffafe";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Corner rivets
+  ctx.fillStyle = "#94a3b8";
+  for (const [rx, ry] of [[-64, -38], [60, -38], [-64, 34], [60, 34]]) {
+    ctx.fillRect(rx, ry, 4, 4);
+  }
+  ctx.restore();
+
+  // --- Magnetic Plungers (Left & Right) ---
+  const plungers = [
+    { x: 115, y: cy, dir: 1 },
+    { x: canvas.width - 115, y: cy, dir: -1 },
   ];
 
-  for (const p of pylons) {
+  for (const p of plungers) {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(p.dir, 1);
 
-    // Metal housing
+    // Anchor housing
     ctx.fillStyle = "#1e293b";
     ctx.strokeStyle = "#475569";
     ctx.lineWidth = 2;
-    ctx.fillRect(-14, -32, 28, 64);
-    ctx.strokeRect(-14, -32, 28, 64);
+    ctx.fillRect(-35, -28, 42, 56);
+    ctx.strokeRect(-35, -28, 42, 56);
 
-    // Cyan magnetic coil core
-    ctx.fillStyle = "#06b6d4";
-    ctx.fillRect(4, -18, 12, 36);
-    ctx.fillStyle = "#a5f3fc";
-    ctx.fillRect(8, -12, 4, 24);
-
-    // Rivets
+    // Animated piston rod & magnetic head
+    const headX = 28 + plungerOffset;
     ctx.fillStyle = "#64748b";
-    ctx.fillRect(-10, -26, 4, 4);
-    ctx.fillRect(-10, 22, 4, 4);
+    ctx.fillRect(7, -7, headX - 7, 14);
+
+    // Magnetic plunger head
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.fillRect(headX, -20, 16, 40);
+    ctx.strokeRect(headX, -20, 16, 40);
+
+    // Cyan magnetic tip
+    ctx.fillStyle = "#22d3ee";
+    ctx.fillRect(headX + 12, -14, 4, 28);
     ctx.restore();
   }
 
-  // Central metallic geyser emitter
+  // --- Pin Locks (4 metallic pin-lock mechanisms) ---
+  const pinLocks = [
+    { x: cx - 105, y: cy - 52, locked: pulse > 0.4 },
+    { x: cx + 105, y: cy - 52, locked: pulse > 0.4 },
+    { x: cx - 105, y: cy + 52, locked: pulse <= 0.4 },
+    { x: cx + 105, y: cy + 52, locked: pulse <= 0.4 },
+  ];
+
+  for (const lock of pinLocks) {
+    ctx.save();
+    ctx.translate(lock.x, lock.y);
+
+    // Lock body
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(-14, -12, 28, 24);
+    ctx.strokeRect(-14, -12, 28, 24);
+
+    // Sliding metallic pin
+    ctx.fillStyle = "#cbd5e1";
+    const pinY = lock.locked ? -18 : -10;
+    ctx.fillRect(-4, pinY, 8, 12);
+
+    // Status LED (purple = locked, cyan = unlocked)
+    ctx.fillStyle = lock.locked ? "#a855f7" : "#22d3ee";
+    ctx.beginPath();
+    ctx.arc(0, 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // --- Bottom Geyser Emitter ---
   const gx = geyser.x;
   const gy = geyser.y;
 
-  // Base metallic housing
   ctx.fillStyle = "#1e293b";
   ctx.strokeStyle = "#475569";
   ctx.lineWidth = 2;
@@ -376,16 +464,10 @@ function renderMetallicMachines() {
   ctx.fill();
   ctx.stroke();
 
-  // Inner nozzle & cyan magnetic core
   ctx.fillStyle = "#0f172a";
   ctx.fillRect(gx - 28, gy - 12, 56, 12);
   ctx.fillStyle = "#22d3ee";
   ctx.fillRect(gx - 22, gy - 15, 44, 5);
-
-  // Side rivets
-  ctx.fillStyle = "#94a3b8";
-  ctx.fillRect(gx - 38, gy - 4, 4, 4);
-  ctx.fillRect(gx + 34, gy - 4, 4, 4);
 }
 
 function renderMagneticEnergy() {
@@ -396,11 +478,11 @@ function renderMagneticEnergy() {
   ctx.lineWidth = 1.5;
 
   for (let i = 0; i < 2; i++) {
-    const startX = i === 0 ? 34 : canvas.width - 34;
-    const ctrlX = i === 0 ? 220 : canvas.width - 220;
+    const startX = i === 0 ? 150 : canvas.width - 150;
+    const ctrlX = i === 0 ? 280 : canvas.width - 280;
     ctx.beginPath();
-    ctx.moveTo(startX, 360);
-    ctx.quadraticCurveTo(ctrlX, 300 + Math.sin(state.time * 3 + i) * 18, geyser.x, geyser.y - 14);
+    ctx.moveTo(startX, 310);
+    ctx.quadraticCurveTo(ctrlX, 260 + Math.sin(state.time * 3 + i) * 18, canvas.width / 2, 310);
     ctx.stroke();
   }
 
