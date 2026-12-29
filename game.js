@@ -32,6 +32,7 @@ const resumeBtn = document.getElementById("resume-btn");
 const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const pauseMenuBtn = document.getElementById("pause-menu-btn");
 const playagainBtn = document.getElementById("playagain-btn");
+const soundBtn = document.getElementById("sound-btn");
 
 const settingFlash = document.getElementById("setting-flash");
 const settingFreq = document.getElementById("setting-freq");
@@ -227,7 +228,107 @@ const ambientMotes = Array.from({ length: 24 }, (_, i) => ({
 const settings = {
   strobeFlash: true,
   defaultFreq: 4.0,
+  soundEnabled: true,
 };
+
+// --- Web Audio API Synthesizer (Background Music & SFX) ---
+let audioCtx = null;
+let bgmInterval = null;
+const bgmNotes = [130.81, 164.81, 196.0, 246.94]; // C3, E3, G3, B3
+let bgmStep = 0;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freqStart, freqEnd, duration, type = "sine", volume = 0.12) {
+  if (!settings.soundEnabled) return;
+  ensureAudio();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, now);
+  if (freqEnd !== freqStart) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+  }
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playPulseSound(type) {
+  if (type === "attract") {
+    playTone(320, 640, 0.16, "sine", 0.12);
+  } else {
+    playTone(520, 240, 0.16, "triangle", 0.12);
+  }
+}
+
+function playPinLockSound() {
+  playTone(880, 1320, 0.18, "sine", 0.14);
+}
+
+function playHazardSound() {
+  playTone(170, 75, 0.28, "sawtooth", 0.13);
+}
+
+function playVictorySound() {
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((n, idx) => {
+    setTimeout(() => playTone(n, n, 0.22, "triangle", 0.14), idx * 110);
+  });
+}
+
+function playGameOverSound() {
+  const notes = [329.63, 246.94, 196.0];
+  notes.forEach((n, idx) => {
+    setTimeout(() => playTone(n, n * 0.9, 0.28, "sawtooth", 0.11), idx * 150);
+  });
+}
+
+function startBgm() {
+  if (bgmInterval || !settings.soundEnabled) return;
+  ensureAudio();
+  bgmInterval = setInterval(() => {
+    if (settings.soundEnabled && state.mode === GAME_STATE.PLAYING) {
+      const freq = bgmNotes[bgmStep % bgmNotes.length];
+      bgmStep += 1;
+      playTone(freq, freq, 0.45, "sine", 0.035);
+    }
+  }, 550);
+}
+
+function stopBgm() {
+  if (bgmInterval) {
+    clearInterval(bgmInterval);
+    bgmInterval = null;
+  }
+}
+
+function toggleSound() {
+  settings.soundEnabled = !settings.soundEnabled;
+  soundBtn.textContent = settings.soundEnabled ? "Sound: On" : "Sound: Off";
+  if (settings.soundEnabled) {
+    startBgm();
+  } else {
+    stopBgm();
+  }
+}
 
 function showPanel(panel) {
   menuView.classList.add("hidden");
@@ -272,6 +373,7 @@ function startGame() {
   resetGame();
   state.mode = GAME_STATE.PLAYING;
   overlay.classList.remove("visible");
+  startBgm();
 }
 
 function showMainMenu() {
@@ -341,6 +443,7 @@ function showVictory() {
   victoryStats.innerHTML = `Total Score: <strong>${state.score}</strong><br />Completion Time: <strong>${state.totalPlayTime.toFixed(1)}s</strong>`;
   showPanel(victoryView);
   overlay.classList.add("visible");
+  playVictorySound();
 }
 
 function endGame() {
@@ -349,6 +452,7 @@ function endGame() {
   gameoverScore.innerHTML = `Level <strong>${state.level}</strong> &mdash; Final Score: <strong>${state.score}</strong>`;
   showPanel(gameoverView);
   overlay.classList.add("visible");
+  playGameOverSound();
 }
 
 function spawnDroplet() {
@@ -372,10 +476,12 @@ function triggerMagneticPulse(type = "attract") {
   solenoid.cooldown = solenoid.maxCooldown;
   solenoid.lastPulseType = type;
   solenoid.plungerTarget = type === "attract" ? 42 : -22;
+  playPulseSound(type);
 
   // Level 2+: Check if pulsing near an active resonant crystal shard
   const hitActiveShard = solenoid.resonantShards.some((s) => s.active);
   if (hitActiveShard) {
+    playHazardSound();
     state.lives -= 1;
     state.score = Math.max(0, state.score - 50);
     for (const lock of solenoid.pinLocks) {
@@ -410,6 +516,7 @@ function triggerMagneticPulse(type = "attract") {
       targetLock.unlocked = true;
       solenoid.lockIndex += 1;
       state.score += 40;
+      playPinLockSound();
       solenoid.feedbackText = "ON BEAT +40";
       solenoid.feedbackColor = "#4ade80";
       solenoid.feedbackTimer = 0.8;
@@ -443,6 +550,7 @@ function triggerMagneticPulse(type = "attract") {
       solenoid.feedbackTimer = 0.8;
       solenoid.feedbackFlashAlpha = 0.9;
       waveColor = "#f87171";
+      playHazardSound();
     }
     updateHud();
     if (state.moves <= 0) {
@@ -1174,6 +1282,7 @@ resumeBtn.addEventListener("click", resumeGame);
 pauseRestartBtn.addEventListener("click", restartCurrentLevel);
 pauseMenuBtn.addEventListener("click", showMainMenu);
 playagainBtn.addEventListener("click", startGame);
+soundBtn.addEventListener("click", toggleSound);
 
 settingFlash.addEventListener("change", (e) => {
   settings.strobeFlash = e.target.checked;
