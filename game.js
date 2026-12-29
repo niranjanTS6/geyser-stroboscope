@@ -3,6 +3,7 @@ const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("score");
 const movesEl = document.getElementById("moves");
+const timerEl = document.getElementById("timer");
 const strobeFreqEl = document.getElementById("strobe-freq");
 const livesEl = document.getElementById("lives");
 const overlay = document.getElementById("overlay");
@@ -41,6 +42,7 @@ const state = {
   score: 0,
   moves: 15,
   maxMoves: 15,
+  timeLeft: 45,
   lives: 3,
   strobeFreq: 4.0, // Hz
   strobeTimer: 0,
@@ -229,6 +231,7 @@ function resetGame() {
   state.level = 1;
   state.score = 0;
   state.moves = state.maxMoves;
+  state.timeLeft = 45;
   state.lives = 3;
   state.strobeFreq = settings.defaultFreq;
   state.strobeTimer = 0;
@@ -246,6 +249,7 @@ function resetGame() {
 function updateHud() {
   scoreEl.textContent = state.score;
   movesEl.textContent = state.moves;
+  timerEl.textContent = `${Math.ceil(state.timeLeft)}s`;
   strobeFreqEl.textContent = `${state.strobeFreq.toFixed(1)} Hz`;
   livesEl.textContent = state.lives;
 }
@@ -274,6 +278,8 @@ function showLevelComplete() {
 function continueGame() {
   state.level += 1;
   state.moves = state.maxMoves;
+  state.lives = 3;
+  state.timeLeft = 60;
   solenoid.movesUsedInSequence = 0;
   generatePinLockSequence();
   updateHud();
@@ -405,6 +411,14 @@ function triggerMagneticPulse(type = "attract") {
 
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
+
+  // Countdown timer
+  state.timeLeft = Math.max(0, state.timeLeft - dt);
+  if (state.timeLeft <= 0 || state.lives <= 0) {
+    updateHud();
+    endGame();
+    return;
+  }
 
   // Update resonant crystal shards (Level 2+)
   for (const shard of solenoid.resonantShards) {
