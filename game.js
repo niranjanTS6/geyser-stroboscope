@@ -57,7 +57,68 @@ const player = {
   width: 84,
   height: 16,
   speed: 440,
+  invulnTimer: 0,
 };
+
+function rectsOverlap(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+function circleRectOverlap(cx, cy, r, rect) {
+  const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+  const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= r * r;
+}
+
+function getArenaColliders() {
+  const cx = canvas.width / 2;
+  const cy = 310;
+  const colliders = [
+    // Central solenoid machine
+    { x: cx - 72, y: cy - 46, w: 144, h: 92 },
+  ];
+
+  if (state.level >= 2) {
+    colliders.push(
+      { x: cx - 185 - 26, y: cy - 24, w: 52, h: 48 },
+      { x: cx + 185 - 26, y: cy - 24, w: 52, h: 48 }
+    );
+  }
+
+  // Magnetic plungers
+  const headXOffset = 28 + solenoid.plungerOffset;
+  const plungerList =
+    state.level >= 2
+      ? [
+          { x: 115, y: cy - 34, dir: 1 },
+          { x: 115, y: cy + 34, dir: 1 },
+          { x: canvas.width - 115, y: cy - 34, dir: -1 },
+          { x: canvas.width - 115, y: cy + 34, dir: -1 },
+        ]
+      : [
+          { x: 115, y: cy, dir: 1 },
+          { x: canvas.width - 115, y: cy, dir: -1 },
+        ];
+
+  for (const p of plungerList) {
+    const hx = p.dir === 1 ? p.x + headXOffset : p.x - headXOffset - 16;
+    colliders.push({ x: hx, y: p.y - 20, w: 16, h: 40 });
+  }
+
+  // Pin-locks
+  for (const lock of solenoid.pinLocks) {
+    colliders.push({ x: lock.x - 14, y: lock.y - 12, w: 28, h: 24 });
+  }
+
+  return colliders;
+}
 
 const geyser = {
   x: canvas.width / 2,
@@ -254,12 +315,13 @@ function triggerMagneticPulse(type = "attract") {
   const hitActiveShard = solenoid.resonantShards.some((s) => s.active);
   if (hitActiveShard) {
     state.lives -= 1;
+    state.score = Math.max(0, state.score - 50);
     for (const lock of solenoid.pinLocks) {
       lock.unlocked = false;
     }
     solenoid.lockIndex = 0;
     solenoid.movesUsedInSequence = 0;
-    solenoid.feedbackText = "SHARD BACKLASH! -1 LIFE";
+    solenoid.feedbackText = "SHARD BACKLASH! -50 PTS";
     solenoid.feedbackColor = "#f87171";
     solenoid.feedbackTimer = 1.0;
     solenoid.feedbackFlashAlpha = 1.0;
@@ -292,10 +354,11 @@ function triggerMagneticPulse(type = "attract") {
       solenoid.feedbackFlashAlpha = 0.85;
       waveColor = "#4ade80";
       if (solenoid.lockIndex >= solenoid.pinLocks.length) {
-        state.score += 100;
+        const efficiencyBonus = state.moves * 10;
+        state.score += 100 + efficiencyBonus;
         state.moves = Math.min(state.maxMoves, state.moves + solenoid.movesUsedInSequence);
         solenoid.movesUsedInSequence = 0;
-        solenoid.feedbackText = "SEQUENCE MATCH! MOVES REFUNDED";
+        solenoid.feedbackText = `SEQUENCE +100 | EFFICIENCY +${efficiencyBonus}`;
         solenoid.feedbackColor = "#22d3ee";
         waveColor = "#22d3ee";
         updateHud();
@@ -308,7 +371,8 @@ function triggerMagneticPulse(type = "attract") {
       }
       solenoid.lockIndex = 0;
       solenoid.movesUsedInSequence = 0;
-      solenoid.feedbackText = !onBeat ? "OFF BEAT!" : "WRONG PULSE!";
+      state.score = Math.max(0, state.score - 20);
+      solenoid.feedbackText = !onBeat ? "OFF BEAT! -20" : "WRONG PULSE! -20";
       solenoid.feedbackColor = "#f87171";
       solenoid.feedbackTimer = 0.8;
       solenoid.feedbackFlashAlpha = 0.9;
@@ -371,6 +435,10 @@ function update(dt) {
   }
 
   // Player movement
+  if (player.invulnTimer > 0) {
+    player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+  }
+  const prevPlayerX = player.x;
   if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) {
     player.x -= player.speed * dt;
   }
@@ -378,6 +446,39 @@ function update(dt) {
     player.x += player.speed * dt;
   }
   player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
+
+  const playerRect = {
+    x: player.x - player.width / 2,
+    y: player.y - player.height / 2,
+    w: player.width,
+    h: player.height,
+  };
+  const colliders = getArenaColliders();
+  for (const box of colliders) {
+    if (rectsOverlap(playerRect, box)) {
+      player.x = prevPlayerX;
+      break;
+    }
+  }
+
+  // Player vs active resonant crystal shards
+  if (player.invulnTimer <= 0) {
+    for (const shard of solenoid.resonantShards) {
+      if (shard.active && circleRectOverlap(shard.x, shard.y, 14, playerRect)) {
+        state.lives -= 1;
+        player.invulnTimer = 1.0;
+        solenoid.feedbackText = "CRYSTAL HAZARD! -1 LIFE";
+        solenoid.feedbackColor = "#f87171";
+        solenoid.feedbackTimer = 0.9;
+        updateHud();
+        if (state.lives <= 0) {
+          endGame();
+          return;
+        }
+        break;
+      }
+    }
+  }
 
   // Strobe frequency tuning
   if (state.keys.has("ArrowUp") || state.keys.has("KeyW")) {
@@ -422,6 +523,16 @@ function update(dt) {
     } else if (d.x + d.radius > canvas.width) {
       d.x = canvas.width - d.radius;
       d.vx *= -0.8;
+    }
+
+    // Collide droplets with machines, plungers, and pin-locks
+    for (const box of colliders) {
+      if (circleRectOverlap(d.x, d.y, d.radius, box)) {
+        d.vy *= -0.75;
+        d.vx += (Math.random() - 0.5) * 60;
+        d.y = d.vy < 0 ? box.y - d.radius : box.y + box.h + d.radius;
+        break;
+      }
     }
 
     // Check catch by player
