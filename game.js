@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("score");
+const movesEl = document.getElementById("moves");
 const strobeFreqEl = document.getElementById("strobe-freq");
 const livesEl = document.getElementById("lives");
 const overlay = document.getElementById("overlay");
@@ -33,6 +34,8 @@ const GAME_STATE = {
 const state = {
   mode: GAME_STATE.MENU,
   score: 0,
+  moves: 12,
+  maxMoves: 12,
   lives: 3,
   strobeFreq: 4.0, // Hz
   strobeTimer: 0,
@@ -68,6 +71,7 @@ const solenoid = {
   plungerTarget: 0,
   pinLocks: [],
   lockIndex: 0,
+  movesUsedInSequence: 0,
   beatPhase: 0, // 0..1 rhythmic cycle
   feedbackText: "",
   feedbackColor: "#22d3ee",
@@ -133,6 +137,7 @@ function showPanel(panel) {
 
 function resetGame() {
   state.score = 0;
+  state.moves = state.maxMoves;
   state.lives = 3;
   state.strobeFreq = settings.defaultFreq;
   state.strobeTimer = 0;
@@ -142,12 +147,14 @@ function resetGame() {
   droplets = [];
   solenoid.cooldown = 0;
   solenoid.pulseWaves = [];
+  solenoid.movesUsedInSequence = 0;
   generatePinLockSequence();
   updateHud();
 }
 
 function updateHud() {
   scoreEl.textContent = state.score;
+  movesEl.textContent = state.moves;
   strobeFreqEl.textContent = `${state.strobeFreq.toFixed(1)} Hz`;
   livesEl.textContent = state.lives;
 }
@@ -187,8 +194,10 @@ function spawnDroplet() {
 }
 
 function triggerMagneticPulse(type = "attract") {
-  if (state.mode !== GAME_STATE.PLAYING || solenoid.cooldown > 0) return;
+  if (state.mode !== GAME_STATE.PLAYING || solenoid.cooldown > 0 || state.moves <= 0) return;
 
+  state.moves -= 1;
+  solenoid.movesUsedInSequence += 1;
   solenoid.cooldown = solenoid.maxCooldown;
   solenoid.lastPulseType = type;
   solenoid.plungerTarget = type === "attract" ? 42 : -22;
@@ -206,7 +215,9 @@ function triggerMagneticPulse(type = "attract") {
       solenoid.feedbackTimer = 0.8;
       if (solenoid.lockIndex >= solenoid.pinLocks.length) {
         state.score += 100;
-        solenoid.feedbackText = "SEQUENCE COMPLETE +100";
+        state.moves = Math.min(state.maxMoves, state.moves + solenoid.movesUsedInSequence);
+        solenoid.movesUsedInSequence = 0;
+        solenoid.feedbackText = "SEQUENCE MATCH! MOVES REFUNDED";
         solenoid.feedbackColor = "#22d3ee";
         generatePinLockSequence();
       }
@@ -215,11 +226,16 @@ function triggerMagneticPulse(type = "attract") {
         lock.unlocked = false;
       }
       solenoid.lockIndex = 0;
+      solenoid.movesUsedInSequence = 0;
       solenoid.feedbackText = !onBeat ? "OFF BEAT!" : "WRONG PULSE!";
       solenoid.feedbackColor = "#f87171";
       solenoid.feedbackTimer = 0.8;
     }
     updateHud();
+    if (state.moves <= 0) {
+      endGame();
+      return;
+    }
   }
 
   solenoid.pulseWaves.push({
