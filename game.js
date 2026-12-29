@@ -82,6 +82,7 @@ const solenoid = {
   feedbackColor: "#22d3ee",
   feedbackTimer: 0,
   feedbackFlashAlpha: 0,
+  resonantShards: [],
 };
 
 function generatePinLockSequence() {
@@ -110,6 +111,16 @@ function generatePinLockSequence() {
     unlocked: false,
   }));
   solenoid.lockIndex = 0;
+
+  // Level 2+: 2 resonant crystal shard hazards that cycle active/dormant
+  if (state.level >= 2) {
+    solenoid.resonantShards = [
+      { x: cx - 140, y: cy + 8, phase: 0, active: false },
+      { x: cx + 140, y: cy + 8, phase: Math.PI, active: false },
+    ];
+  } else {
+    solenoid.resonantShards = [];
+  }
 }
 
 let droplets = [];
@@ -238,6 +249,32 @@ function triggerMagneticPulse(type = "attract") {
   solenoid.lastPulseType = type;
   solenoid.plungerTarget = type === "attract" ? 42 : -22;
 
+  // Level 2+: Check if pulsing near an active resonant crystal shard
+  const hitActiveShard = solenoid.resonantShards.some((s) => s.active);
+  if (hitActiveShard) {
+    state.lives -= 1;
+    for (const lock of solenoid.pinLocks) {
+      lock.unlocked = false;
+    }
+    solenoid.lockIndex = 0;
+    solenoid.movesUsedInSequence = 0;
+    solenoid.feedbackText = "SHARD BACKLASH! -1 LIFE";
+    solenoid.feedbackColor = "#f87171";
+    solenoid.feedbackTimer = 1.0;
+    solenoid.feedbackFlashAlpha = 1.0;
+    solenoid.pulseWaves.push({
+      radius: 18,
+      maxRadius: 240,
+      alpha: 0.95,
+      color: "#f87171",
+    });
+    updateHud();
+    if (state.lives <= 0 || state.moves <= 0) {
+      endGame();
+    }
+    return;
+  }
+
   // Check rhythmic pin-lock sequence (order + timing)
   const targetLock = solenoid.pinLocks[solenoid.lockIndex];
   let waveColor = type === "attract" ? "#22d3ee" : "#a855f7";
@@ -304,7 +341,11 @@ function triggerMagneticPulse(type = "attract") {
 function update(dt) {
   if (state.mode !== GAME_STATE.PLAYING) return;
 
-  // Solenoid cooldown, rhythm beat (faster in Level 2+), plunger motion & pulse waves
+  // Update resonant crystal shards (Level 2+)
+  for (const shard of solenoid.resonantShards) {
+    shard.phase = (shard.phase + dt * 1.4) % (Math.PI * 2);
+    shard.active = Math.sin(shard.phase) > 0.35;
+  }
   const beatSpeed = state.level >= 2 ? 1.45 : 0.9;
   solenoid.beatPhase = (solenoid.beatPhase + dt * beatSpeed) % 1;
   if (solenoid.feedbackTimer > 0) {
@@ -683,6 +724,33 @@ function renderMetallicMachines() {
     // Cyan magnetic tip
     ctx.fillStyle = "#22d3ee";
     ctx.fillRect(headX + 12, -14, 4, 28);
+    ctx.restore();
+  }
+
+  // --- Resonant Crystal Shards (Level 2+ Hazards) ---
+  for (const shard of solenoid.resonantShards) {
+    ctx.save();
+    ctx.translate(shard.x, shard.y);
+
+    if (shard.active) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 24 + Math.sin(state.time * 10) * 3, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(0, 16);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fillStyle = shard.active ? "#f43f5e" : "#581c87";
+    ctx.fill();
+    ctx.strokeStyle = shard.active ? "#fecdd3" : "#a855f7";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.restore();
   }
 
